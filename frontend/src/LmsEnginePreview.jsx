@@ -73,6 +73,7 @@ const LmsEnginePreview = ({ experienceId, canEdit = false }) => {
   useEffect(() => {
     let alive = true;
     setExperience(null);
+    setOpenCardId(null);
     setStatus('Loading the lesson…');
     (async () => {
       try {
@@ -184,7 +185,7 @@ const LmsEnginePreview = ({ experienceId, canEdit = false }) => {
   };
 
   // Changing the zone reloads the page so the engine starts again with the new theme.
-  const changeZone = (z) => { setZone(z); setFrameKey((k) => k + 1); setInfo(null); setSelectedId(null); setSelectedType(null); walkRef.current = []; setWalkLeft(0); if (editing) setSupported(null); };
+  const changeZone = (z) => { setZone(z); setFrameKey((k) => k + 1); setInfo(null); setOpenCardId(null); setSelectedId(null); setSelectedType(null); walkRef.current = []; setWalkLeft(0); if (editing) setSupported(null); };
 
   // Every card (screen) of the lesson, in play order, read from the experience.json already loaded.
   const cards = [];
@@ -338,16 +339,63 @@ const LmsEnginePreview = ({ experienceId, canEdit = false }) => {
     </div>
   );
   const unsaved = JSON.stringify(changes) !== savedText;
+  const foundCardIdx = cards.findIndex((c) => c.id === openCardId);
+  const currentCardIndex = foundCardIdx >= 0 ? foundCardIdx : 0;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minWidth: 0, height: '100%' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', padding: '0.6rem 1rem', background: '#ffffff', borderBottom: '1px solid #e2e8f0', flexShrink: 0 }}>
+      <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', padding: '0.6rem 1rem', background: '#ffffff', borderBottom: '1px solid #e2e8f0', flexShrink: 0 }}>
         <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#475569' }}>Zone theme</span>
         <select value={zone} onChange={(e) => changeZone(Number(e.target.value))}
           style={{ padding: '0.3rem 0.6rem', border: '1px solid #cbd5e1', borderRadius: '6px', fontSize: '0.8rem' }}>
           {ZONES.map((z) => <option key={z.id} value={z.id}>{z.id}. {z.name}</option>)}
         </select>
         {status && <span style={{ fontSize: '0.8rem', color: '#64748b' }}>{status}</span>}
+        {!status && cards.length > 1 && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginLeft: '0.5rem' }}>
+            <button
+              type="button"
+              disabled={currentCardIndex <= 0}
+              onClick={() => openCard(cards[currentCardIndex - 1])}
+              style={{
+                padding: '0.3rem 0.7rem', fontSize: '0.78rem', fontWeight: 600, borderRadius: '6px',
+                border: '1px solid #cbd5e1', background: '#ffffff', color: '#334155',
+                cursor: currentCardIndex <= 0 ? 'not-allowed' : 'pointer',
+                opacity: currentCardIndex <= 0 ? 0.5 : 1,
+              }}
+            >
+              ← Previous
+            </button>
+            <select
+              aria-label="Select screen"
+              value={currentCardIndex}
+              onChange={(e) => {
+                const target = cards[Number(e.target.value)];
+                if (target) openCard(target);
+              }}
+              style={{ padding: '0.3rem 0.55rem', border: '1px solid #cbd5e1', borderRadius: '6px', fontSize: '0.78rem', color: '#0f172a', maxWidth: '220px' }}
+            >
+              {cards.map((c, idx) => (
+                <option key={c.id || idx} value={idx}>
+                  Screen {idx + 1} / {cards.length}{c.title ? ` — ${c.title}` : ''}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              disabled={currentCardIndex >= cards.length - 1}
+              onClick={() => openCard(cards[currentCardIndex + 1])}
+              style={{
+                padding: '0.3rem 0.7rem', fontSize: '0.78rem', fontWeight: 600, borderRadius: '6px',
+                border: '1px solid #cbd5e1', background: '#ffffff', color: '#334155',
+                cursor: currentCardIndex >= cards.length - 1 ? 'not-allowed' : 'pointer',
+                opacity: currentCardIndex >= cards.length - 1 ? 0.5 : 1,
+              }}
+            >
+              Next →
+            </button>
+          </div>
+        )}
         {canEdit && (
           <button type="button" onClick={toggleEdit}
             style={{ marginLeft: 'auto', padding: '0.35rem 0.9rem', fontSize: '0.8rem', fontWeight: 600, borderRadius: '6px', cursor: 'pointer',
