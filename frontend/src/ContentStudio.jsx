@@ -1298,19 +1298,18 @@ function ContentStudio({ user, onLogout, currentPath, setCurrentPath, onUpdateUs
       if (res.ok) {
         const data = await res.json();
         const rawList = data.results || data;
-        const filtered = (Array.isArray(rawList) ? rawList : []).filter(g => {
-          const match = g.grade_name.match(/^Grade\s+(\d+)$/i);
-          if (match) {
-            const num = parseInt(match[1]);
-            return num >= 3 && num <= 8;
-          }
-          return false;
-        }).sort((a, b) => {
-          const numA = parseInt(a.grade_name.match(/\d+/)[0]);
-          const numB = parseInt(b.grade_name.match(/\d+/)[0]);
-          return numA - numB;
-        });
-        setGradesList(filtered);
+        const sorted = (Array.isArray(rawList) ? rawList : [])
+          .filter(g => g && g.grade_name)
+          .sort((a, b) => {
+            const orderA = typeof a.sort_order === 'number' ? a.sort_order : Number.MAX_SAFE_INTEGER;
+            const orderB = typeof b.sort_order === 'number' ? b.sort_order : Number.MAX_SAFE_INTEGER;
+            if (orderA !== orderB) return orderA - orderB;
+            return String(a.grade_name).localeCompare(String(b.grade_name), undefined, {
+              numeric: true,
+              sensitivity: 'base',
+            });
+          });
+        setGradesList(sorted);
       }
     } catch (e) {
       console.error('Failed to load grades', e);
