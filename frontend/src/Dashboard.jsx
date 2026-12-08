@@ -594,6 +594,8 @@ const Dashboard = ({ user: propUser, onLogout, activeTab, onTabChange, onUpdateU
   const [grades, setGrades] = useState([]);
   const [experiences, setExperiences] = useState([]);
   const [submittedExperiences, setSubmittedExperiences] = useState([]);
+  // Every submitted lesson, ignoring the Manage Lessons filters: the dashboard cards count this list
+  const [allSubmittedExperiences, setAllSubmittedExperiences] = useState([]);
   const [saExpFilter, setSaExpFilter] = useState('');
   const [saGradeFilter, setSaGradeFilter] = useState('');
   const [saExpPage, setSaExpPage] = useState(1);
@@ -1280,6 +1282,14 @@ const Dashboard = ({ user: propUser, onLogout, activeTab, onTabChange, onUpdateU
       if (res.ok) {
         const data = await res.json();
         setSubmittedExperiences(data.results || data);
+        if (!queryString) setAllSubmittedExperiences(data.results || data);
+      }
+      if (queryString) {
+        const allRes = await apiFetch('/api/v1/super-admin/experiences/');
+        if (allRes.ok) {
+          const allData = await allRes.json();
+          setAllSubmittedExperiences(allData.results || allData);
+        }
       }
     } catch (e) {
       handleLoadError('Failed to load submitted experiences', e);
@@ -2467,28 +2477,28 @@ const Dashboard = ({ user: propUser, onLogout, activeTab, onTabChange, onUpdateU
                   },
                   {
                     label: 'Total Lessons',
-                    value: submittedExperiences.length,
+                    value: allSubmittedExperiences.length,
                     color: '#0ea5e9',
                     bg: '#e0f2fe',
                     icon: <FiFileText />,
                   },
                   {
                     label: 'Pending Lessons',
-                    value: submittedExperiences.filter(e => e.status?.toUpperCase() === 'PENDING_APPROVAL').length,
+                    value: allSubmittedExperiences.filter(e => e.status?.toUpperCase() === 'PENDING_APPROVAL').length,
                     color: '#ea580c',
                     bg: '#ffedd5',
                     icon: <FiActivity />,
                   },
                   {
                     label: 'Approved Lessons',
-                    value: submittedExperiences.filter(e => e.status?.toUpperCase() === 'APPROVED').length,
+                    value: allSubmittedExperiences.filter(e => e.status?.toUpperCase() === 'APPROVED').length,
                     color: '#10b981',
                     bg: '#e0fdf4',
                     icon: <FiCheckCircle />,
                   },
                   {
                     label: 'Rejected Lessons',
-                    value: submittedExperiences.filter(e => e.status?.toUpperCase() === 'REJECTED').length,
+                    value: allSubmittedExperiences.filter(e => e.status?.toUpperCase() === 'REJECTED').length,
                     color: '#ef4444',
                     bg: '#fef2f2',
                     icon: <FiXCircle />,
