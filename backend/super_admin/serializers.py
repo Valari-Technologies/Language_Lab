@@ -1,3 +1,5 @@
+import re
+
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from rest_framework import serializers
@@ -34,6 +36,11 @@ class GradeSerializer(serializers.ModelSerializer):
     class Meta:
         model = Grade
         fields = '__all__'
+
+    def validate_grade_name(self, value):
+        if not re.fullmatch(r"\D*[3-8]\D*", str(value).strip()):
+            raise serializers.ValidationError("Only Grade 3 to 8 are allowed.")
+        return value
 
 
 class GradeDetailSerializer(serializers.ModelSerializer):

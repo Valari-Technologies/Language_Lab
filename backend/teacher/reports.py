@@ -1,4 +1,5 @@
 """Teacher portal "Reports": results of the students of the class section(s) the teacher is assigned to."""
+import re
 from datetime import timedelta
 
 from django.utils import timezone
@@ -48,7 +49,8 @@ class TeacherReportsAPIView(APIView):
         school = get_user_school(request.user)
         classes = Class.objects.filter(teacherclass__teacher__user=request.user).select_related("grade")
         grades = {c.grade_id: c.grade for c in classes if c.grade_id}
-        grade_list = [{"id": g.id, "name": g.grade_name} for g in sorted(grades.values(), key=lambda g: (g.sort_order, g.id))]
+        grade_list = [{"id": g.id, "name": g.grade_name} for g in sorted(grades.values(), key=lambda g: (g.sort_order, g.id))
+                      if re.fullmatch(r"\D*[3-8]\D*", g.grade_name)]  # the CMS offers Grade 3 to 8 only
         class_names = sorted({c.class_name for c in classes})
         empty = {"grades": grade_list, "classes": class_names, "gradeId": None,
                  "summary": {"students": 0, "attempts": 0, "averagePercent": None, "completedLessons": 0},

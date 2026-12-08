@@ -1114,7 +1114,7 @@ const TeacherDashboard = ({ user: propUser, onLogout, onUpdateUser }) => {
   // The filter drop-downs offer only the classes and sections the teacher is assigned to
   const gradeOf = (c) => (String(c.class_name || '').match(/\d+/) || [])[0] || '';
   const sectionOf = (c) => String(c.section || '').replace('Section', '').trim().toUpperCase();
-  const assignedGrades = [...new Set(classes.map(gradeOf).filter(Boolean))].sort((a, b) => Number(a) - Number(b));
+  const assignedGrades = [...new Set(classes.map(gradeOf).filter(g => /^[3-8]$/.test(String(g))))].sort((a, b) => Number(a) - Number(b));
   const assignedSections = (grade) => [...new Set(
     classes.filter(c => !grade || gradeOf(c) === String(grade)).map(sectionOf).filter(Boolean)
   )].sort();

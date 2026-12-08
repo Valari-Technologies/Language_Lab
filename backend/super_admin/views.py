@@ -94,6 +94,13 @@ class GradeViewSet(CMSBaseViewSet):
     ordering_fields = ["sort_order", "grade_name", "created_at"]
     ordering = ["sort_order"]
 
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        if self.action == "list":
+            # The CMS offers Grade 3 to 8 only. Other grades stay in the database for records that already use them.
+            queryset = queryset.filter(grade_name__iregex=r"^\D*[3-8]\D*$")
+        return queryset
+
     def get_serializer_class(self):
         if self.action in ["list", "retrieve"]:
             return GradeDetailSerializer
@@ -1038,7 +1045,7 @@ class DashboardStatsAPIView(APIView):
             "total_schools": School.objects.count(),
             "total_school_admins": User.objects.filter(role="SCHOOL_ADMIN").count(),
             "total_publish_contents": total_pkg,
-            "total_grades": Grade.objects.count(),
+            "total_grades": Grade.objects.filter(grade_name__iregex=r"^\D*[3-8]\D*$").count(),
             "total_experiences": total_exp,
             "draft_experiences": draft_exp,
             "published_experiences": published_exp,
