@@ -699,10 +699,11 @@ const SchoolDashboard = ({ user: propUser, onLogout, onUpdateUser }) => {
     setLoading(true);
     setErrorMsg('');
     try {
+      loadReportsData(); // not awaited: a slow report must not keep the whole portal on the loading screen
       await Promise.all([
         loadUserProfile(), loadDashboardData(), loadSchools(), loadGrades(),
         loadTeachers(), loadStudents(), loadClasses(),
-        loadExperiences(), loadReportsData(),
+        loadExperiences(),
         loadNotifications()
       ]);
     } catch (e) { setErrorMsg('Error loading dashboard data.'); }
