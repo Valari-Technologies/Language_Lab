@@ -784,7 +784,8 @@ const Dashboard = ({ user: propUser, onLogout, activeTab, onTabChange, onUpdateU
         body: JSON.stringify({
           serverName: editingServerModal.serverName.trim(),
           maxUsers: targetUsers,
-          licenseDuration: editingServerModal.licenseDuration,
+          // empty = keep the current expiry date (renaming or changing capacity must not extend the licence)
+          licenseDuration: editingServerModal.licenseDuration || undefined,
           expiryDate: editingServerModal.licenseDuration === 'Custom' ? editingServerModal.expiryDate : undefined
         })
       });
@@ -4493,7 +4494,7 @@ const Dashboard = ({ user: propUser, onLogout, activeTab, onTabChange, onUpdateU
                                       serverName: srv.serverName || '',
                                       licenseKey: srv.licenseKey || currentSchool?.license?.licenseKey || '',
                                       maxUsers: serverCapacity,
-                                      licenseDuration: serverDuration,
+                                      licenseDuration: '',
                                       expiryDate: srv.expiryDate ? String(srv.expiryDate).slice(0, 10) : ''
                                     });
                                   };
@@ -6309,16 +6310,19 @@ const Dashboard = ({ user: propUser, onLogout, activeTab, onTabChange, onUpdateU
               </div>
 
               <div className="sd-form-group" style={{ marginBottom: '1.1rem' }}>
-                <label className="sd-form-label">License Duration *</label>
+                <label className="sd-form-label">
+                  Extend License{editingServerModal.expiryDate ? ` (expires ${formatDisplayDate(editingServerModal.expiryDate)})` : ''}
+                </label>
                 <select
                   className="sd-form-input"
                   value={editingServerModal.licenseDuration}
                   onChange={e => setEditingServerModal({ ...editingServerModal, licenseDuration: e.target.value })}
                   disabled={serverActionLoading}
                 >
-                  <option value="6 Months">6 Months</option>
-                  <option value="1 Year">1 Year</option>
-                  <option value="2 Years">2 Years</option>
+                  <option value="">Keep current expiry date</option>
+                  <option value="6 Months">+ 6 Months</option>
+                  <option value="1 Year">+ 1 Year</option>
+                  <option value="2 Years">+ 2 Years</option>
                   <option value="Custom">Custom Expiry Date</option>
                 </select>
               </div>

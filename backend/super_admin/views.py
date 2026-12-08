@@ -9,6 +9,7 @@ from rest_framework.views import APIView
 import ipaddress
 import logging
 import uuid
+from calendar import monthrange
 from datetime import timedelta
 from django.db import transaction
 
@@ -26,6 +27,13 @@ from .serializers import (
 )
 
 User = get_user_model()
+
+
+def add_months(day, months):
+    """The same day of the month, `months` later (31 Aug + 6 months = the last day of February)."""
+    year, month = divmod(day.month - 1 + months, 12)
+    year, month = day.year + year, month + 1
+    return day.replace(year=year, month=month, day=min(day.day, monthrange(year, month)[1]))
 
 
 class CMSBaseViewSet(viewsets.ModelViewSet):
@@ -984,15 +992,12 @@ class LmsServerViewSet(CMSBaseViewSet):
         if duration:
             server.licenseDuration = duration
             update_fields.append("licenseDuration")
-            today = timezone.now().date()
-            if duration == "6 Months":
-                server.expiryDate = today + timedelta(days=180)
-                update_fields.append("expiryDate")
-            elif duration == "1 Year":
-                server.expiryDate = today + timedelta(days=365)
-                update_fields.append("expiryDate")
-            elif duration == "2 Years":
-                server.expiryDate = today + timedelta(days=730)
+            months = {"6 Months": 6, "1 Year": 12, "2 Years": 24}.get(duration)
+            if months:
+                # Extend from the key's own expiry date (Jun 6, 2027 + 1 year = Jun 6, 2028); an expired key counts from today
+                today = timezone.now().date()
+                current = server.expiryDate or (server.license.expiryDate if server.license else None)
+                server.expiryDate = add_months(max(current or today, today), months)
                 update_fields.append("expiryDate")
             elif duration == "Custom" and expiry_str:
                 try:
