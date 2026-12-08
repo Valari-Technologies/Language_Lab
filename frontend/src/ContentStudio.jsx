@@ -24,22 +24,6 @@ import roundLogo from './assets/favicon.png';
 import AvatarCropperModal from './AvatarCropperModal';
 import HelpSupportModal from './HelpSupportModal';
 
-// Fill in the Blanks: the text inside each [ ] of a sentence, in order
-const blankWords = (text) => [...String(text || '').matchAll(/\[([^\]]*)\]/g)].map(m => m[1].trim());
-
-// answers[n] belongs to the n-th [ ]. Elements with no answers and no bracket words are left as they are.
-const fitBlankAnswers = (elements) => elements.map(el => {
-  const items = el.type === 'fill_blank' ? el.content?.items : null;
-  if (!items?.some(i => Array.isArray(i.answers) || blankWords(i.text).some(Boolean))) return el;
-  return { ...el, content: { ...el.content, items: items.map(i => ({
-    ...i, answers: blankWords(i.text).map((word, n) => (i.answers?.[n] || '').trim() || word) })) } };
-});
-
-const blankWarnings = (elements) => elements.filter(el => el.type === 'fill_blank').flatMap(el =>
-  (el.content?.items || (el.content?.text ? [{ text: el.content.text }] : [])).flatMap((item, i) =>
-    blankWords(item.text).some((word, n) => !((item.answers?.[n] || '').trim() || word))
-      ? [`Sentence ${i + 1} has a blank without a correct answer. Students can type anything there.`] : []));
-
 const getScrambledWords = (wordsList) => {
   if (!wordsList || wordsList.length <= 1) return wordsList || [];
   const str = wordsList.join('|');
@@ -3394,7 +3378,7 @@ function ContentStudio({ user, onLogout, currentPath, setCurrentPath, onUpdateUs
                 const items = block.content?.items || (block.content?.text ? [{ id: 'migrated', text: block.content.text }] : []);
                 return items.map((item, itemIdx) => {
                   const text = item.text || '';
-                  const parts = text.split(/(\[[^\]]*\])/);
+                  const parts = text.split(/(\[[^\]]+\])/);
                   return (
                     <div key={item.id || itemIdx} style={{ fontSize: '0.75rem', color: '#374151', background: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '6px', padding: '0.6rem 0.75rem', lineHeight: 1.8, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '2px' }}>
                       {parts.map((part, pIdx) => {
@@ -5065,7 +5049,7 @@ function ContentStudio({ user, onLogout, currentPath, setCurrentPath, onUpdateUs
         content: {
           layout: screenForm.layout || '1-column',
           columnRatio: screenForm.columnRatio || '50-50',
-          elements: fitBlankAnswers(blocks),
+          elements: blocks,
           text: fallbackText,
           title: screenForm.title,
           tag: screenForm.tag,
@@ -5658,13 +5642,6 @@ function ContentStudio({ user, onLogout, currentPath, setCurrentPath, onUpdateUs
         setJustPublishedId(selectedExperience.id);
         loadPublishData(selectedExperience.id);
         loadExperiencesData();
-        // Warn (never block) when a Fill in the Blanks card has a blank without a correct answer
-        const check = await apiFetch(`/api/v1/content/experiences/${selectedExperience.id}/preview/`).catch(() => null);
-        if (check?.ok) {
-          const warnings = ((await check.json()).activities || []).flatMap(a => (a.screens || []).flatMap(s =>
-            blankWarnings(s.content?.elements || []).map(w => `${s.title}: ${w}`)));
-          if (warnings.length) triggerAlert(warnings.join('\n'), 'Missing correct answers', 'warning');
-        }
       } else {
         const errData = await res.json().catch(() => ({}));
         if (errData.code === 'package_name_exists') {
@@ -8651,12 +8628,7 @@ function ContentStudio({ user, onLogout, currentPath, setCurrentPath, onUpdateUs
                         ✨ AI Assistant
                       </button>
                       <div className="fss-toolbar-divider" />
-                      <button data-testid="save-draft-btn" className="fss-toolbar-btn" title="Save as Draft" onClick={async () => {
-                        triggerAutoSave();
-                        await handleSaveScreen(false);
-                        const warnings = blankWarnings(screenForm.elements || []);
-                        if (warnings.length) triggerAlert(warnings.join('\n'), 'Missing correct answers', 'warning');
-                      }}>
+                      <button data-testid="save-draft-btn" className="fss-toolbar-btn" title="Save as Draft" onClick={() => { triggerAutoSave(); handleSaveScreen(false); }}>
                         <FiCheck style={{ fontSize: '0.9rem' }} /> Save Draft
                       </button>
                       <div className="fss-toolbar-divider" />
@@ -10132,7 +10104,7 @@ function ContentStudio({ user, onLogout, currentPath, setCurrentPath, onUpdateUs
                                               style={{ padding: '0.2rem 0.5rem', fontSize: '0.65rem', border: '1px solid #0b57d0', color: '#0b57d0', background: 'none', cursor: 'pointer' }}
                                               onClick={() => {
                                                 const oldItems = selectedBlock.content?.items || (selectedBlock.content?.text ? [{ id: 'migrated', text: selectedBlock.content.text }] : []);
-                                                const items = [...oldItems, { id: `item-${Date.now()}`, text: 'Sentence with [ ].' }];
+                                                const items = [...oldItems, { id: `item-${Date.now()}`, text: 'Sentence with [blank].' }];
                                                 handleUpdateBlockContent('items', items);
                                               }}
                                             >
@@ -10168,26 +10140,8 @@ function ContentStudio({ user, onLogout, currentPath, setCurrentPath, onUpdateUs
                                                       newItems[idx] = { ...item, text: e.target.value };
                                                       handleUpdateBlockContent('items', newItems);
                                                     }}
-                                                    placeholder="e.g. The quick [ ] jumps."
+                                                    placeholder="e.g. The quick [fox] jumps."
                                                   />
-                                                  {blankWords(item.text).map((word, n, all) => (
-                                                    <div key={n} className="cs-form-group" style={{ width: '100%' }}>
-                                                      <label className="cs-form-label" style={{ fontSize: '0.65rem' }}>Correct answer {n + 1}</label>
-                                                      <input
-                                                        className="cs-form-input"
-                                                        style={{ fontSize: '0.72rem', width: '100%' }}
-                                                        value={item.answers?.[n] ?? word}
-                                                        onChange={e => {
-                                                          const answers = all.map((w, k) => item.answers?.[k] ?? w);
-                                                          answers[n] = e.target.value;
-                                                          handleUpdateBlockContent('items', items.map((it, k) => k === idx ? { ...item, answers } : it));
-                                                        }}
-                                                      />
-                                                    </div>
-                                                  ))}
-                                                  {blankWords(item.text).length > 0 && (
-                                                    <small style={{ fontSize: '0.62rem', color: '#64748b' }}>Separate several accepted spellings with |</small>
-                                                  )}
                                                 </div>
                                               ));
                                             })()}
