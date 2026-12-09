@@ -26,6 +26,12 @@ class LessonLayoutTests(TestCase):
         data = self.api.get(f"/api/v1/content/experiences/{self.lesson.id}/preview/?runtime=1").json()
         self.assertEqual(data["layout"], self.layout)
 
+    def test_layout_for_every_block_of_a_type_and_fill_the_box_are_kept(self):
+        layout = {"1": {"blocktype:heading": {"card": {"width": 400, "x": 8}},
+                        "screen:12": {"block-1/picture": {"width": 320, "height": 180, "cover": 1}}}}
+        self.assertEqual(self.api.put(self.url, {"layout": layout}, format="json").status_code, 200)
+        self.assertEqual(self.api.get(self.url).json(), {"layout": layout})
+
     def test_runtime_json_has_no_layout_key_when_nothing_was_set(self):
         data = self.api.get(f"/api/v1/content/experiences/{self.lesson.id}/preview/?runtime=1").json()
         self.assertNotIn("layout", data)

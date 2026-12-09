@@ -301,7 +301,7 @@ class ExperienceViewSet(viewsets.ModelViewSet):
         if not isinstance(data, dict):
             return Response({"detail": "layout must be an object."}, status=status.HTTP_400_BAD_REQUEST)
         # {zone: {cardType: {elementId: {prop: number}}}}
-        allowed = {"width", "height", "x", "y", "fontSize", "brightness", "opacity"}
+        allowed = {"width", "height", "x", "y", "fontSize", "brightness", "opacity", "cover"}
         clean = {}
         for zone, cards in data.items():
             if not isinstance(cards, dict):
