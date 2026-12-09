@@ -33,8 +33,8 @@ const ZONES = [
 const PROP_FIELDS = [
   { key: 'width', label: 'Width', unit: 'px', min: 0 },
   { key: 'height', label: 'Height', unit: 'px', min: 0 },
-  { key: 'x', label: 'Move left / right', unit: 'px' },
-  { key: 'y', label: 'Move up / down', unit: 'px' },
+  { key: 'x', label: 'X position', unit: 'px' },
+  { key: 'y', label: 'Y position', unit: 'px' },
   { key: 'fontSize', label: 'Text size', unit: 'px', min: 1 },
   { key: 'brightness', label: 'Brightness', unit: '%', min: 0 },
   { key: 'opacity', label: 'Opacity', unit: '%', min: 0, max: 100 },
@@ -83,6 +83,7 @@ const LmsEnginePreview = ({ experienceId, canEdit = false }) => {
   const walkRef = useRef([]);                             // cards still to open
   const pendingSelectRef = useRef(null);                  // element to select once its card is shown
   const layoutLoadedRef = useRef(false);                  // the saved layout has arrived
+  const autoSaveRef = useRef(false);                      // a mouse drag changed the layout: save it when the mouse is released
 
   const previewOrigin = (() => { try { return new URL(LMS_PREVIEW_URL).origin; } catch { return ''; } })();
 
@@ -166,7 +167,7 @@ const LmsEnginePreview = ({ experienceId, canEdit = false }) => {
       } else if (m.type === 'lms-preview:changed' && canEdit) {
         const card = m.kind === 'block' ? cardOfBlock(String(m.id).split('/')[0]) : null;
         const key = m.kind === 'block' ? card && `screen:${card.id}` : m.cardType;
-        if (key && m.props) setChanges((prev) => putInAllZones(prev, key, m.id, m.props));
+        if (key && m.props) { autoSaveRef.current = true; setChanges((prev) => putInAllZones(prev, key, m.id, m.props)); }
       } else if (m.type === 'lms-preview:block-elements') {
         setBlockParts((prev) => ({ ...prev, [m.id]: Array.isArray(m.elements) ? m.elements : [] }));
       } else if (m.type === 'lms-preview:catalog') {
@@ -206,6 +207,13 @@ const LmsEnginePreview = ({ experienceId, canEdit = false }) => {
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
   });
+
+  // A drag or resize with the mouse is saved with the lesson shortly after the mouse stops.
+  useEffect(() => {
+    if (!autoSaveRef.current) return undefined;
+    const t = setTimeout(() => { autoSaveRef.current = false; saveLayout(); }, 900);
+    return () => clearTimeout(t);
+  }, [changes]);
 
   // When the engine does not answer an inspect request, this build does not support the layout editor.
   useEffect(() => {
