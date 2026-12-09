@@ -1,30 +1,25 @@
 """LMS level of a lesson (slot in the level map of its grade): range and uniqueness rules."""
 from .models import Experience
 
-LEVEL_LIMITS = {"LESSON": 30, "ASSESSMENT": 6}
-
-# The levels each difficulty may take: lessons 1-10 / 11-20 / 21-30, assessments 1-2 / 3-4 / 5-6
-LEVEL_BANDS = {
-    "LESSON": {"BEGINNER": (1, 10), "INTERMEDIATE": (11, 20), "MASTER": (21, 30)},
-    "ASSESSMENT": {"BEGINNER": (1, 2), "INTERMEDIATE": (3, 4), "MASTER": (5, 6)},
-}
+# Lessons take levels 1-10, assessments 1-6. The difficulty (Beginner / Intermediate / Advanced) does not limit the level.
+LEVEL_LIMITS = {"LESSON": 10, "ASSESSMENT": 6}
 
 
-def level_band(experience_type, difficulty):
-    """(first, last) level allowed for this type and difficulty, or None when the difficulty is not known."""
-    return LEVEL_BANDS.get("ASSESSMENT" if experience_type == "ASSESSMENT" else "LESSON", {}).get(difficulty)
+def parse_level(experience_type, raw, keep=()):
+    """(level, error) for a level typed by the creator: empty -> (None, None); else a slot of the LMS level map.
 
-
-def parse_level(experience_type, raw):
-    """(level, error) for a level typed by the creator: empty -> (None, None); else a slot of the LMS level map."""
+    `keep` lists levels the lesson already has: a lesson saved before the 1-10 limit keeps its old level.
+    """
     if raw is None or str(raw).strip() == "":
         return None, None
-    limit = LEVEL_LIMITS.get(experience_type, 30)
+    limit = LEVEL_LIMITS.get(experience_type, 10)
     kind = "assessment" if experience_type == "ASSESSMENT" else "lesson"
     try:
         level = int(str(raw).strip())
     except ValueError:
         level = 0
+    if level in keep and level >= 1:
+        return level, None
     if not 1 <= level <= limit:
         return None, f"Level must be a whole number from 1 to {limit} for a {kind}."
     return level, None

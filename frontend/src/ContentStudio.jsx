@@ -598,12 +598,8 @@ const MediaUploadField = ({ label, value, mediaType, onChange, actionLoading, se
 /* ═══════════════════════════════════════════════════════════
    CONTENT STUDIO COMPONENT
    ═══════════════════════════════════════════════════════════ */
-// The LMS levels each difficulty may take: lessons 1-10 / 11-20 / 21-30, assessments 1-2 / 3-4 / 5-6
-const LEVEL_BANDS = {
-  LESSON: { BEGINNER: [1, 10], INTERMEDIATE: [11, 20], MASTER: [21, 30] },
-  ASSESSMENT: { BEGINNER: [1, 2], INTERMEDIATE: [3, 4], MASTER: [5, 6] },
-};
-const levelBand = (type, difficulty) => (LEVEL_BANDS[type === 'ASSESSMENT' ? 'ASSESSMENT' : 'LESSON'][difficulty] || [1, type === 'ASSESSMENT' ? 6 : 30]);
+// LMS levels: lessons 1-10, assessments 1-6. The difficulty does not limit the level.
+const levelBand = (type) => [1, type === 'ASSESSMENT' ? 6 : 10];
 const levelFits = (level, band) => /^\d+$/.test(String(level ?? '')) && Number(level) >= band[0] && Number(level) <= band[1];
 
 function ContentStudio({ user, onLogout, currentPath, setCurrentPath, onUpdateUser }) {
