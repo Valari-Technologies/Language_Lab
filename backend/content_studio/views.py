@@ -287,13 +287,20 @@ class ExperienceViewSet(viewsets.ModelViewSet):
         serializer = ActivitySerializer(activities, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
 
+    def _published_version(self, experience):
+        """Version name of the newest published package of this lesson, or None when it was never published."""
+        latest = PublishVersion.objects.filter(published_package__experience=experience).order_by("-published_at").first()
+        return latest.version_number if latest else None
+
     @action(detail=True, methods=["get", "put"])
     def layout(self, request, pk=None):
         """The LMS layout (element positions and sizes) of this lesson. Saved with the lesson, so the Super Admin's
-        approval of the lesson approves it and the published package carries it."""
+        approval of the lesson approves it and the published package carries it. A package that is already published
+        does not change: the lesson has to be submitted again under a new version (published_version tells the CMS)."""
         experience = self.get_object()
         if request.method == "GET":
-            return Response({"layout": experience.layout or {}}, status=status.HTTP_200_OK)
+            return Response({"layout": experience.layout or {}, "published_version": self._published_version(experience)},
+                            status=status.HTTP_200_OK)
         if experience.status == Experience.Status.PENDING_APPROVAL:
             return Response({"detail": "This lesson is waiting for approval; its layout cannot change now."},
                             status=status.HTTP_400_BAD_REQUEST)
@@ -318,7 +325,8 @@ class ExperienceViewSet(viewsets.ModelViewSet):
                     clean.setdefault(str(zone), {}).setdefault(str(card_type), {})[str(element_id)] = props
         experience.layout = clean
         experience.save(update_fields=["layout", "updated_at"])
-        return Response({"layout": experience.layout}, status=status.HTTP_200_OK)
+        return Response({"layout": experience.layout, "published_version": self._published_version(experience)},
+                        status=status.HTTP_200_OK)
 
     @action(detail=True, methods=["get"])
     def preview(self, request, pk=None):

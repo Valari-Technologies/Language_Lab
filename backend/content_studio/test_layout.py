@@ -3,7 +3,7 @@ from django.test import TestCase
 from rest_framework.test import APIClient
 
 from super_admin.models import Grade
-from .models import Experience
+from .models import Experience, PublishedPackage, PublishVersion
 
 User = get_user_model()
 
@@ -31,6 +31,17 @@ class LessonLayoutTests(TestCase):
                         "screen:12": {"block-1/picture": {"width": 320, "height": 180, "cover": 1}}}}
         self.assertEqual(self.api.put(self.url, {"layout": layout}, format="json").status_code, 200)
         self.assertEqual(self.api.get(self.url).json(), {"layout": layout})
+
+    def test_layout_tells_the_published_version_and_does_not_touch_it(self):
+        self.assertIsNone(self.api.get(self.url).json()["published_version"])  # never published
+        package = PublishedPackage.objects.create(experience=self.lesson, package_name="Five", compression_status="COMPLETED")
+        version = PublishVersion.objects.create(published_package=package, version_number="1.0", build_number=1,
+                                                package_size=1, checksum="abc", published_by=self.author)
+        saved = self.api.put(self.url, {"layout": self.layout}, format="json").json()
+        self.assertEqual(saved["published_version"], "1.0")
+        self.assertEqual(self.api.get(self.url).json()["published_version"], "1.0")
+        version.refresh_from_db()
+        self.assertEqual((version.version_number, version.build_number, version.checksum), ("1.0", 1, "abc"))
 
     def test_runtime_json_has_no_layout_key_when_nothing_was_set(self):
         data = self.api.get(f"/api/v1/content/experiences/{self.lesson.id}/preview/?runtime=1").json()

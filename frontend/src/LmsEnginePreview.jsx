@@ -90,6 +90,7 @@ const LmsEnginePreview = ({ experienceId, canEdit = false }) => {
   const [blockParts, setBlockParts] = useState({});       // {blockId: parts the player reported for that block}
   const [saveMsg, setSaveMsg] = useState('');
   const [savedText, setSavedText] = useState('{}');       // the layout as last saved (or loaded)
+  const [publishedVersion, setPublishedVersion] = useState(null); // newest published version of this lesson (its package does not change on save)
   const gotoRef = useRef(null);                           // the card last opened from the list
   const walkRef = useRef([]);                             // cards still to open
   const pendingSelectRef = useRef(null);                  // element to select once its card is shown
@@ -138,6 +139,7 @@ const LmsEnginePreview = ({ experienceId, canEdit = false }) => {
         layoutLoadedRef.current = true;
         setChanges(sameForAllZones(layout));
         setSavedText(JSON.stringify(layout));
+        setPublishedVersion(data.published_version || null);
       } catch { /* the editor still works; saving will report the problem */ }
     })();
     return () => { alive = false; };
@@ -344,7 +346,14 @@ const LmsEnginePreview = ({ experienceId, canEdit = false }) => {
     setSaveMsg('Saving…');
     try {
       const res = await apiFetch(`/api/v1/content/experiences/${experienceId}/layout/`, { method: 'PUT', body: JSON.stringify({ layout: changes }) });
-      if (res.ok) { setSavedText(JSON.stringify((await res.json()).layout || {})); setSaveMsg('Saved with the lesson. Super Admin approval will send it in the package.'); }
+      if (res.ok) {
+        const saved = await res.json();
+        setSavedText(JSON.stringify(saved.layout || {}));
+        setPublishedVersion(saved.published_version || null);
+        setSaveMsg(saved.published_version
+          ? `Saved. Version ${saved.published_version} is already published and does not change: submit the lesson again under a new version, and after Super Admin approves, students get this layout.`
+          : 'Saved with the lesson. Super Admin approval will send it in the package.');
+      }
       else { const d = await res.json().catch(() => ({})); setSaveMsg(d.detail || 'Could not save the layout.'); }
     } catch { setSaveMsg('Could not save the layout.'); }
   };
@@ -608,6 +617,11 @@ const LmsEnginePreview = ({ experienceId, canEdit = false }) => {
                   {unsaved ? 'Save layout with this lesson' : 'Layout saved'}
                 </button>
                 {saveMsg && <div style={{ fontSize: '0.72rem', color: '#475569' }}>{saveMsg}</div>}
+                {publishedVersion && (
+                  <div style={{ fontSize: '0.72rem', color: '#92400e', background: '#fffbeb', border: '1px solid #fde68a', borderRadius: '8px', padding: '0.5rem' }}>
+                    This lesson is published as version {publishedVersion}. Layout changes reach students only after you submit it again under a new version and Super Admin approves.
+                  </div>
+                )}
                 <div style={{ fontSize: '0.7rem', color: '#64748b' }}>The saved layout is part of the lesson. When Super Admin approves the lesson, the package carries it and the LMS shows the elements at these places and sizes.</div>
               </div>
             )}
