@@ -32,9 +32,39 @@ const ZONES = [
   { id: 4, name: 'Island' }, { id: 5, name: 'Desert' }, { id: 6, name: 'Lava' },
 ];
 
+// A number box that applies what you typed only after you stop typing (or press Enter / leave the box),
+// so typing "400" does not squash the card to 4 px on the way. Values below the minimum are raised to it.
+function NumberField({ value, onCommit, min, max, style }) {
+  const [text, setText] = useState(null);
+  const timer = useRef(null);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const commit = (raw) => {
+    clearTimeout(timer.current);
+    setText(null);
+    if (raw === '' || Number.isNaN(Number(raw))) return;
+    let n = Number(raw);
+    if (min !== undefined && n < min) n = min;
+    if (max !== undefined && n > max) n = max;
+    onCommit(n);
+  };
+  return (
+    <input type="number" style={style} min={min} max={max} placeholder="auto"
+      value={text ?? value ?? ''}
+      onChange={(e) => {
+        const v = e.target.value;
+        setText(v);
+        clearTimeout(timer.current);
+        timer.current = setTimeout(() => commit(v), 900);
+      }}
+      onBlur={() => { if (text !== null) commit(text); }}
+      onKeyDown={(e) => { if (e.key === 'Enter' && text !== null) commit(text); }}
+    />
+  );
+}
+
 const PROP_FIELDS = [
-  { key: 'width', label: 'Width', unit: 'px', min: 0 },
-  { key: 'height', label: 'Height', unit: 'px', min: 0 },
+  { key: 'width', label: 'Width', unit: 'px', min: 60 },
+  { key: 'height', label: 'Height', unit: 'px', min: 30 },
   { key: 'x', label: 'X position', unit: 'px' },
   { key: 'y', label: 'Y position', unit: 'px' },
   { key: 'fontSize', label: 'Text size', unit: 'px', min: 1 },
@@ -428,8 +458,8 @@ const LmsEnginePreview = ({ experienceId, canEdit = false }) => {
         <label key={f.key} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.78rem', color: '#475569' }}>
           {f.label}
           <span>
-            <input type="number" style={inputStyle} min={f.min} max={f.max}
-              placeholder="auto" value={valueOf(selected)[f.key] ?? ''} onChange={(e) => setValue(selected, f.key, e.target.value)} />
+            <NumberField key={`${selected.id}:${f.key}`} style={inputStyle} min={f.min} max={f.max}
+              value={valueOf(selected)[f.key]} onCommit={(n) => setValue(selected, f.key, n)} />
             <span style={{ marginLeft: '4px', color: '#94a3b8' }}>{f.unit}</span>
           </span>
         </label>
