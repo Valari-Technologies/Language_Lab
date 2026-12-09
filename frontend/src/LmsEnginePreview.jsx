@@ -20,6 +20,9 @@ import { LMS_PREVIEW_URL } from './config';
 //   CMS -> engine  lms-preview:catalog   {}                ask for every card type of the player with its parts
 //   engine -> CMS  lms-preview:catalog   {cards:[{cardType, elements:[{id, label, props:[...], values:{...}}]}]}
 //   CMS -> engine  lms-preview:goto     {activityId, screenId, activityIndex, screenIndex}   open that card (list of all cards)
+//   engine -> CMS  lms-preview:selected {kind:'block'|'part', id}                  an element was clicked in the preview
+//   engine -> CMS  lms-preview:changed  {kind, id, cardType, props}               it was dragged or resized with the mouse
+// One adjustment is stored for all six zones.
 // Units: width, height, x, y and fontSize are px; brightness and opacity are percent (100 = unchanged).
 
 const ZONES = [
@@ -36,6 +39,23 @@ const PROP_FIELDS = [
   { key: 'brightness', label: 'Brightness', unit: '%', min: 0 },
   { key: 'opacity', label: 'Opacity', unit: '%', min: 0, max: 100 },
 ];
+
+// One layout for every zone: writes the new values of one element into all six zones.
+const putInAllZones = (layout, key, id, props) => Object.fromEntries(ZONES.map(({ id: z }) => {
+  const zoneChanges = layout[z] || {};
+  const cardChanges = zoneChanges[key] || {};
+  return [z, { ...zoneChanges, [key]: { ...cardChanges, [id]: { ...(cardChanges[id] || {}), ...props } } }];
+}));
+
+// A layout saved earlier for single zones is combined and used for all of them.
+const sameForAllZones = (layout) => {
+  const all = {};
+  Object.values(layout).forEach((cards) => Object.entries(cards).forEach(([key, els]) => Object.entries(els).forEach(([id, props]) => {
+    all[key] = all[key] || {};
+    all[key][id] = { ...(all[key][id] || {}), ...props };
+  })));
+  return Object.keys(all).length ? Object.fromEntries(ZONES.map((z) => [z.id, all])) : {};
+};
 
 const LmsEnginePreview = ({ experienceId, canEdit = false }) => {
   const frameRef = useRef(null);
@@ -62,6 +82,7 @@ const LmsEnginePreview = ({ experienceId, canEdit = false }) => {
   const gotoRef = useRef(null);                           // the card last opened from the list
   const walkRef = useRef([]);                             // cards still to open
   const pendingSelectRef = useRef(null);                  // element to select once its card is shown
+  const layoutLoadedRef = useRef(false);                  // the saved layout has arrived
 
   const previewOrigin = (() => { try { return new URL(LMS_PREVIEW_URL).origin; } catch { return ''; } })();
 
@@ -93,13 +114,15 @@ const LmsEnginePreview = ({ experienceId, canEdit = false }) => {
   useEffect(() => {
     if (!canEdit) return undefined;
     let alive = true;
+    layoutLoadedRef.current = false;
     (async () => {
       try {
         const res = await apiFetch(`/api/v1/content/experiences/${experienceId}/layout/`);
         if (!alive || !res.ok) return;
         const data = await res.json();
         const layout = data.layout || {};
-        setChanges(layout);
+        layoutLoadedRef.current = true;
+        setChanges(sameForAllZones(layout));
         setSavedText(JSON.stringify(layout));
       } catch { /* the editor still works; saving will report the problem */ }
     })();
@@ -123,11 +146,27 @@ const LmsEnginePreview = ({ experienceId, canEdit = false }) => {
       if (!frameRef.current || e.source !== frameRef.current.contentWindow) return;
       const m = e.data || {};
       if (m.type === 'lms-preview:ready') {
-        post({ type: 'lms-preview:load', experience, zone });
+        // the editor's layout (also unsaved or reset), not only the one saved when the lesson was loaded
+        post({ type: 'lms-preview:load', experience: canEdit && layoutLoadedRef.current ? { ...experience, layout: changes } : experience, zone });
         if (editing) { post({ type: 'lms-preview:inspect', on: true }); post({ type: 'lms-preview:catalog' }); }
         setStatus('');
       } else if (m.type === 'lms-preview:error') {
         setStatus(`The LMS player could not play this lesson: ${m.message || 'unknown error'}`);
+      } else if (m.type === 'lms-preview:selected' && canEdit) {
+        if (m.kind === 'block') {
+          const blockId = String(m.id).split('/')[0];
+          const card = cardOfBlock(blockId);
+          if (!card) return;
+          setOpenCardId(card.id);
+          setSelectedId(m.id); setSelectedType(`screen:${card.id}`);
+          post({ type: 'lms-preview:block-parts', id: blockId });
+        } else if (info) {
+          setSelectedId(m.id); setSelectedType(info.cardType);
+        }
+      } else if (m.type === 'lms-preview:changed' && canEdit) {
+        const card = m.kind === 'block' ? cardOfBlock(String(m.id).split('/')[0]) : null;
+        const key = m.kind === 'block' ? card && `screen:${card.id}` : m.cardType;
+        if (key && m.props) setChanges((prev) => putInAllZones(prev, key, m.id, m.props));
       } else if (m.type === 'lms-preview:block-elements') {
         setBlockParts((prev) => ({ ...prev, [m.id]: Array.isArray(m.elements) ? m.elements : [] }));
       } else if (m.type === 'lms-preview:catalog') {
@@ -194,6 +233,14 @@ const LmsEnginePreview = ({ experienceId, canEdit = false }) => {
       cards.push({ id: s.id, title: s.title, type: s.type || 'card', activityId: a.id, activityIndex, screenIndex });
     });
   });
+
+  // The screen that holds this Screen Builder block (the open one first).
+  const cardOfBlock = (blockId) => {
+    const has = (c) => Boolean(c) && ((((((experience.activities || [])[c.activityIndex] || {}).screens || [])[c.screenIndex] || {}).content || {}).elements || [])
+      .some((b) => b && String(b.id) === blockId);
+    const open = cards.find((c) => c.id === openCardId);
+    return has(open) ? open : cards.find(has);
+  };
 
   // Asks the engine to open that card (message lms-preview:goto; the engine must support it).
   const openCard = (c) => {
@@ -274,13 +321,7 @@ const LmsEnginePreview = ({ experienceId, canEdit = false }) => {
     if (raw === '' || Number.isNaN(Number(raw))) return;
     const value = Number(raw);
     const cardType = selectedType || info.cardType;
-    setChanges((prev) => {
-      const zoneChanges = { ...(prev[zone] || {}) };
-      const cardChanges = { ...(zoneChanges[cardType] || {}) };
-      cardChanges[el.id] = { ...(cardChanges[el.id] || {}), [key]: value };
-      zoneChanges[cardType] = cardChanges;
-      return { ...prev, [zone]: zoneChanges };
-    });
+    setChanges((prev) => putInAllZones(prev, cardType, el.id, { [key]: value }));
     post({ type: 'lms-preview:style', id: el.id, props: { [key]: value }, ...(String(cardType).startsWith('screen:') ? { kind: 'block' } : {}) });
   };
 
@@ -291,7 +332,7 @@ const LmsEnginePreview = ({ experienceId, canEdit = false }) => {
 
   const resetAll = () => {
     post({ type: 'lms-preview:reset' });
-    setChanges((prev) => ({ ...prev, [zone]: {} }));
+    setChanges({});
     post({ type: 'lms-preview:inspect', on: true });
   };
 
@@ -416,7 +457,7 @@ const LmsEnginePreview = ({ experienceId, canEdit = false }) => {
           <div style={{ width: '340px', flexShrink: 0, background: '#ffffff', borderLeft: '1px solid #e2e8f0', overflowY: 'auto', padding: '1rem', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
             <div>
               <div style={{ fontSize: '0.9rem', fontWeight: 700, color: '#0f172a' }}>Layout editor</div>
-              <div style={{ fontSize: '0.72rem', color: '#64748b' }}>Zone {zone} ({zoneName}){info ? ` · card: ${info.cardType}` : ''}. Changes show live and are not saved.</div>
+              <div style={{ fontSize: '0.72rem', color: '#64748b' }}>Zone {zone} ({zoneName}){info ? ` · card: ${info.cardType}` : ''}. In the preview, click a card or text, drag it to move it, and drag the blue squares to resize it. Changes apply to all 6 zones; press Save to keep them.</div>
             </div>
 
             {cards.length > 0 && (
@@ -497,7 +538,7 @@ const LmsEnginePreview = ({ experienceId, canEdit = false }) => {
 
             {supported && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', borderTop: '1px solid #f1f5f9', paddingTop: '0.8rem' }}>
-                <div style={{ fontSize: '0.8rem', fontWeight: 700, color: '#0f172a' }}>Settings for zone {zone} ({zoneName})</div>
+                <div style={{ fontSize: '0.8rem', fontWeight: 700, color: '#0f172a' }}>Layout settings (all 6 zones)</div>
                 <textarea id="lms-layout-settings" readOnly value={hasChanges ? settingsText : 'No changes yet.'} rows={8}
                   style={{ width: '100%', boxSizing: 'border-box', fontFamily: 'monospace', fontSize: '0.72rem', border: '1px solid #cbd5e1', borderRadius: '8px', padding: '0.5rem' }} />
                 <div style={{ display: 'flex', gap: '0.5rem' }}>
