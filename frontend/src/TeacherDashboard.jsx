@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { savePdf } from './pdf';
 import {
   FiGrid, FiUsers, FiBookOpen, FiBarChart2, FiUser,
   FiHelpCircle, FiLogOut, FiSearch,
@@ -1154,7 +1155,9 @@ const TeacherDashboard = ({ user: propUser, onLogout, onUpdateUser }) => {
     return filterList(list);
   };
 
-  const handleExportStudents = () => {
+  const [exportMenuOpen, setExportMenuOpen] = useState(false);
+  const handleExportStudents = (format = 'excel') => {
+    setExportMenuOpen(false);
     const list = getFilteredStudents();
     if (list.length === 0) {
       showFeedback('No students to export', 'warning');
@@ -1185,19 +1188,24 @@ const TeacherDashboard = ({ user: propUser, onLogout, onUpdateUser }) => {
       const academicYear = s.academic_year || '2025 - 2026';
       const status = s.is_active ? 'Active' : 'Inactive';
       
-      return [
-        escapeCSV(fullName),
-        escapeCSV(rollNo),
-        escapeCSV(loginCode),
-        escapeCSV(className),
-        escapeCSV(section),
-        escapeCSV(academicYear),
-        escapeCSV(status)
-      ];
+      return [fullName, rollNo, loginCode, className, section, academicYear, status];
     });
-    
-    const csvContent = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+
+    const stamp = new Date().toISOString().split('T')[0];
+    if (format === 'pdf') {
+      savePdf({
+        file: `students_${stamp}.pdf`,
+        title: 'Students',
+        subtitle: `${rows.length} student${rows.length === 1 ? '' : 's'} · ${new Date().toLocaleDateString()}`,
+        landscape: true,
+        tables: [{ head: headers, body: rows }],
+      });
+      return;
+    }
+
+    // Excel: a CSV with a UTF-8 mark so Excel opens names correctly
+    const csvContent = [headers.join(','), ...rows.map(r => r.map(escapeCSV).join(','))].join('\n');
+    const blob = new Blob(['﻿' + csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.setAttribute('href', url);
@@ -2098,9 +2106,24 @@ const TeacherDashboard = ({ user: propUser, onLogout, onUpdateUser }) => {
                     <button className="sd-btn-outline" onClick={() => { setImportActive(!importActive); setUploadSummary(null); }}>
                       Excel Import
                     </button>
-                    <button className="sd-btn-outline" onClick={handleExportStudents} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
-                      <FiDownload /> Export
-                    </button>
+                    <div style={{ position: 'relative' }}>
+                      <button className="sd-btn-outline" onClick={() => setExportMenuOpen(o => !o)} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
+                        <FiDownload /> Download
+                      </button>
+                      {exportMenuOpen && (
+                        <>
+                          <div onClick={() => setExportMenuOpen(false)} style={{ position: 'fixed', inset: 0, zIndex: 40 }} />
+                          <div style={{ position: 'absolute', right: 0, top: 'calc(100% + 6px)', zIndex: 41, minWidth: '190px', background: '#fff', border: '1px solid #e2e8f0', borderRadius: '10px', boxShadow: '0 8px 24px rgba(15,23,42,.15)', padding: '0.35rem' }}>
+                            <button type="button" onClick={() => handleExportStudents('excel')} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', width: '100%', padding: '0.55rem 0.7rem', border: 'none', background: 'transparent', cursor: 'pointer', fontSize: '0.85rem', color: '#0f172a', borderRadius: '6px', textAlign: 'left' }}>
+                              <FiDownload /> Excel download
+                            </button>
+                            <button type="button" onClick={() => handleExportStudents('pdf')} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', width: '100%', padding: '0.55rem 0.7rem', border: 'none', background: 'transparent', cursor: 'pointer', fontSize: '0.85rem', color: '#0f172a', borderRadius: '6px', textAlign: 'left' }}>
+                              <FiDownload /> PDF download
+                            </button>
+                          </div>
+                        </>
+                      )}
+                    </div>
                     <button className="sd-btn-primary" onClick={openAddModal}><FiPlus/>Add Student</button>
                   </div>
                 </div>
