@@ -7637,7 +7637,7 @@ function ContentStudio({ user, onLogout, currentPath, setCurrentPath, onUpdateUs
                     </div>
                   </div>
 
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '1.25rem' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.25rem' }}>
                     {(() => {
                       const band = levelBand(experienceForm.experience_type, experienceForm.difficulty);
                       const typed = String(experienceForm.level ?? '');
@@ -7685,23 +7685,6 @@ function ContentStudio({ user, onLogout, currentPath, setCurrentPath, onUpdateUs
                         }}
                       />
                       <div style={{ fontSize: '0.68rem', color: '#94a3b8', marginTop: '4px' }}>Maximum total duration allowed for all activities in this lesson.</div>
-                    </div>
-                    <div className="cs-form-group">
-                      <label className="cs-form-label">Mastery Threshold (%)</label>
-                      <input
-                        className="cs-form-input"
-                        type="number"
-                        min="0"
-                        max="100"
-                        value={experienceForm.mastery_threshold === undefined ? 70 : experienceForm.mastery_threshold}
-                        onChange={e => {
-                          const val = e.target.value;
-                          setExperienceForm({
-                            ...experienceForm,
-                            mastery_threshold: val === '' ? '' : Math.min(100, Math.max(0, parseInt(val) || 0))
-                          });
-                        }}
-                      />
                     </div>
                   </div>
 
