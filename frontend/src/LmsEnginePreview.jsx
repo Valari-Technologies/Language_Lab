@@ -104,6 +104,7 @@ const LmsEnginePreview = ({ experienceId, canEdit = false }) => {
   const [zone, setZone] = useState(1);
   const [status, setStatus] = useState('Loading the lesson…');
   const [frameKey, setFrameKey] = useState(0);
+  const readyWaitingRef = useRef(false);
 
   const [editing, setEditing] = useState(false);
   const [supported, setSupported] = useState(null); // null = waiting for the engine, true / false
@@ -139,6 +140,7 @@ const LmsEnginePreview = ({ experienceId, canEdit = false }) => {
   useEffect(() => {
     let alive = true;
     setExperience(null);
+    readyWaitingRef.current = false;
     setOpenCardId(null);
     setStatus('Loading the lesson…');
     (async () => {
@@ -186,16 +188,26 @@ const LmsEnginePreview = ({ experienceId, canEdit = false }) => {
     });
   };
 
+  const loadLesson = () => {
+    readyWaitingRef.current = false;
+    // the editor's layout (also unsaved or reset), not only the one saved when the lesson was loaded
+    post({ type: 'lms-preview:load', experience: canEdit && layoutLoadedRef.current ? { ...experience, layout: changes } : experience, zone });
+    if (editing) { post({ type: 'lms-preview:inspect', on: true }); post({ type: 'lms-preview:catalog' }); post({ type: 'lms-preview:apply-all', on: applyAll }); }
+    setStatus('');
+  };
+
+  useEffect(() => {
+    if (experience && readyWaitingRef.current) loadLesson();
+  }, [experience]); // eslint-disable-line react-hooks/exhaustive-deps
+
   useEffect(() => {
     const onMessage = (e) => {
       if (!previewOrigin || e.origin !== previewOrigin) return;
       if (!frameRef.current || e.source !== frameRef.current.contentWindow) return;
       const m = e.data || {};
       if (m.type === 'lms-preview:ready') {
-        // the editor's layout (also unsaved or reset), not only the one saved when the lesson was loaded
-        post({ type: 'lms-preview:load', experience: canEdit && layoutLoadedRef.current ? { ...experience, layout: changes } : experience, zone });
-        if (editing) { post({ type: 'lms-preview:inspect', on: true }); post({ type: 'lms-preview:catalog' }); post({ type: 'lms-preview:apply-all', on: applyAll }); }
-        setStatus('');
+        // the player may be ready before the lesson has arrived: then the effect below sends it
+        if (experience) loadLesson(); else readyWaitingRef.current = true;
       } else if (m.type === 'lms-preview:error') {
         setStatus(`The LMS player could not play this lesson: ${m.message || 'unknown error'}`);
       } else if (m.type === 'lms-preview:selected' && canEdit) {
@@ -534,11 +546,10 @@ const LmsEnginePreview = ({ experienceId, canEdit = false }) => {
       </div>
 
       <div style={{ display: 'flex', flex: 1, minHeight: 0 }}>
-        {experience && (
-          <iframe key={frameKey} ref={frameRef} title="LMS preview" src={src} allow="microphone; autoplay"
-            referrerPolicy="origin" /* the engine reads the embedding page's origin from the referrer, whatever the page's own policy */
-            style={{ flex: 1, minWidth: 0, width: '100%', border: 'none', background: '#0f172a' }} />
-        )}
+        {/* mounted at once, so the player's files download while the lesson is being fetched */}
+        <iframe key={`${experienceId}-${frameKey}`} ref={frameRef} title="LMS preview" src={src} allow="microphone; autoplay"
+          referrerPolicy="origin" /* the engine reads the embedding page's origin from the referrer, whatever the page's own policy */
+          style={{ flex: 1, minWidth: 0, width: '100%', border: 'none', background: '#0f172a' }} />
 
         {canEdit && editing && (
           <div style={{ width: '340px', flexShrink: 0, background: '#ffffff', borderLeft: '1px solid #e2e8f0', overflowY: 'auto', padding: '1rem', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
