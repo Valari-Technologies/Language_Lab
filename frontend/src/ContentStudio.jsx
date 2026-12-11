@@ -3289,15 +3289,21 @@ function ContentStudio({ user, onLogout, currentPath, setCurrentPath, onUpdateUs
                     <div style={{ fontSize: '0.72rem', color: '#334155', background: '#ffffff', border: '1px solid #cbd5e1', borderRadius: '6px', padding: '8px', whiteSpace: 'pre-wrap', maxHeight: '120px', overflowY: 'auto' }}>
                       {passageText}
                     </div>
+                    {/* Same order as the student card: passage, button, then each question with its answer box */}
+                    <button disabled style={{ width: 'fit-content', padding: '4px 12px', borderRadius: '20px', background: '#10b981', color: '#fff', border: 'none', fontSize: '0.68rem', fontWeight: 600 }}>I've finished reading</button>
                     {qList.map((qText, qIdx) => (
-                      <div key={qIdx} style={{ fontSize: '0.7rem', color: '#475569', fontStyle: 'italic', background: '#e2e8f0', padding: '4px 8px', borderRadius: '4px' }}>
-                        Question{qList.length > 1 ? ` #${qIdx + 1}` : ''}: {qText}
+                      <div key={qIdx} style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                        <div style={{ fontSize: '0.72rem', fontWeight: 600, color: '#334155' }}>
+                          Question{qList.length > 1 ? ` #${qIdx + 1}` : ''}: {qText}
+                        </div>
+                        <div style={{ fontSize: '0.7rem', color: '#94a3b8', background: '#ffffff', border: '1px solid #cbd5e1', borderRadius: '6px', padding: '8px', minHeight: '40px' }}>
+                          Type your answer here...
+                        </div>
                       </div>
                     ))}
                   </div>
                 );
               })}
-              <button disabled style={{ width: 'fit-content', padding: '4px 12px', borderRadius: '20px', background: '#10b981', color: '#fff', border: 'none', fontSize: '0.68rem', fontWeight: 600, marginTop: '4px' }}>Mark as Read</button>
             </div>
           );
         })()}
