@@ -58,7 +58,27 @@ services:
     depends_on:
       - backend
 
+  # HTTPS in front of the site (443) and of the LMS player (8443). Started only with:  --profile https
+  # http on ports 80 and 8081 keeps working as before.
+  https:
+    image: caddy:2-alpine
+    container_name: languagelab_https
+    profiles: ["https"]
+    restart: unless-stopped
+    environment:
+      # A domain pointing at the server; without one, sslip.io gives a name for the IP address
+      HTTPS_HOST: ${HTTPS_HOST:-187-52-116-48.sslip.io}
+    ports:
+      - "443:443"
+      - "8443:8443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    depends_on:
+      - frontend
+
 volumes:
+  caddy_data:
   postgres16_data:
   static_data:
   media_data:

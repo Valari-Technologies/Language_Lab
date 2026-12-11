@@ -1,0 +1,22 @@
+# Free certificates from Let's Encrypt, renewed automatically. Checked over port 443, so port 80 is left alone.
+{
+	auto_https disable_redirects
+}
+
+(certificate) {
+	tls {
+		issuer acme {
+			disable_http_challenge
+		}
+	}
+}
+
+https://{$HTTPS_HOST} {
+	import certificate
+	reverse_proxy frontend:8080
+}
+
+https://{$HTTPS_HOST}:8443 {
+	import certificate
+	reverse_proxy frontend:8081
+}
