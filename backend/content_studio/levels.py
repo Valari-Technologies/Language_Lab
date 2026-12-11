@@ -1,20 +1,21 @@
 """LMS level of a lesson (slot in the level map of its grade): number and uniqueness rules."""
 from .models import Experience
 
-# A creator may choose any level number; only a number already used in the grade is refused.
-MAX_LEVEL = 32767  # the largest number the database column holds
+# Lessons take levels 1-30, assessments 1-6, whatever the difficulty; a number already used in the grade is refused.
+LEVEL_LIMITS = {"LESSON": 30, "ASSESSMENT": 6}
 
 
 def parse_level(experience_type, raw):
     """(level, error) for a level typed by the creator: empty -> (None, None)."""
     if raw is None or str(raw).strip() == "":
         return None, None
+    limit = LEVEL_LIMITS.get(experience_type, 30)
     try:
         level = int(str(raw).strip())
     except ValueError:
         level = 0
-    if not 1 <= level <= MAX_LEVEL:
-        return None, f"Level must be a whole number from 1 to {MAX_LEVEL}."
+    if not 1 <= level <= limit:
+        return None, f"Level must be a whole number from 1 to {limit}."
     return level, None
 
 

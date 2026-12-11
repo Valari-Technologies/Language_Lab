@@ -598,8 +598,9 @@ const MediaUploadField = ({ label, value, mediaType, onChange, actionLoading, se
 /* ═══════════════════════════════════════════════════════════
    CONTENT STUDIO COMPONENT
    ═══════════════════════════════════════════════════════════ */
-// LMS level: any whole number from 1 (the database holds up to 32767). Only a number already used is refused.
-const levelFits = (level) => /^\d+$/.test(String(level ?? '')) && Number(level) >= 1 && Number(level) <= 32767;
+// LMS level: lessons 1-30, assessments 1-6, whatever the difficulty. A number already used is refused.
+const levelMax = (type) => (type === 'ASSESSMENT' ? 6 : 30);
+const levelFits = (level, type) => /^\d+$/.test(String(level ?? '')) && Number(level) >= 1 && Number(level) <= levelMax(type);
 
 function ContentStudio({ user, onLogout, currentPath, setCurrentPath, onUpdateUser }) {
   // Views: dashboard, experiences, experience-builder, activity-builder, screen-builder, preview, media, publish, profile
@@ -5597,7 +5598,7 @@ function ContentStudio({ user, onLogout, currentPath, setCurrentPath, onUpdateUs
   // missing or out of range: the notice below says what is still unsaved.
   useEffect(() => {
     if (view !== 'publish' || unsavedLessonChanges.length === 0 || actionLoading) return;
-    if (!levelFits(experienceForm.level)) return;
+    if (!levelFits(experienceForm.level, experienceForm.experience_type)) return;
     handleSaveExperience();
   }, [view, selectedExperience?.id]);
 
@@ -5616,7 +5617,7 @@ function ContentStudio({ user, onLogout, currentPath, setCurrentPath, onUpdateUs
     }
     if (unsavedLessonChanges.length > 0) {
       // Lesson Builder edits not saved yet (the page could not save them on opening, e.g. the Level was missing)
-      if (!levelFits(experienceForm.level)) {
+      if (!levelFits(experienceForm.level, experienceForm.experience_type)) {
         showFeedback('Open the Lesson Builder and enter a valid Level before publishing.', 'error');
         return;
       }
@@ -7561,7 +7562,7 @@ function ContentStudio({ user, onLogout, currentPath, setCurrentPath, onUpdateUs
                               setExperienceForm({
                                 ...experienceForm,
                                 experience_type: type,
-                                level: levelFits(experienceForm.level) ? experienceForm.level : ''
+                                level: levelFits(experienceForm.level, type) ? experienceForm.level : ''
                               });
                             }}>
                             <option value="LESSON">Lesson</option>
@@ -7577,7 +7578,7 @@ function ContentStudio({ user, onLogout, currentPath, setCurrentPath, onUpdateUs
                               setExperienceForm({
                                 ...experienceForm,
                                 difficulty,
-                                level: levelFits(experienceForm.level) ? experienceForm.level : ''
+                                level: levelFits(experienceForm.level, experienceForm.experience_type) ? experienceForm.level : ''
                               });
                             }}>
                             <option value="BEGINNER">Beginner</option>
@@ -7639,29 +7640,29 @@ function ContentStudio({ user, onLogout, currentPath, setCurrentPath, onUpdateUs
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.25rem' }}>
                     {(() => {
                       const typed = String(experienceForm.level ?? '');
-                      const partial = typed !== '' && !levelFits(typed);
-                      const missing = levelMissing && !levelFits(typed); // Save & Continue was pressed without a valid level
+                      const partial = typed !== '' && !levelFits(typed, experienceForm.experience_type);
+                      const missing = levelMissing && !levelFits(typed, experienceForm.experience_type); // Save & Continue was pressed without a valid level
                       return (
                         <div className="cs-form-group">
-                          <label className="cs-form-label">Level <span style={{ color: '#ef4444' }}>*</span></label>
+                          <label className="cs-form-label">Level (1-{levelMax(experienceForm.experience_type)}) <span style={{ color: '#ef4444' }}>*</span></label>
                           <input
                             className="cs-form-input"
                             data-testid="lesson-level-input"
                             type="text"
                             inputMode="numeric"
-                            placeholder="LMS level number"
+                            placeholder={`LMS level 1 to ${levelMax(experienceForm.experience_type)}`}
                             value={typed}
                             style={partial || missing ? { borderColor: '#ef4444' } : undefined}
                             onChange={e => {
                               setLevelMissing(false);
-                              const digits = e.target.value.replace(/\D/g, '').slice(0, 5);
+                              const digits = e.target.value.replace(/\D/g, '').slice(0, 2);
                               if (digits === '') { setExperienceForm({ ...experienceForm, level: '' }); return; }
                               setExperienceForm({ ...experienceForm, level: digits });
                             }}
                           />
                           {(partial || missing) && (
                             <span style={{ display: 'block', marginTop: '0.25rem', fontSize: '0.7rem', color: '#b91c1c' }}>
-                              {typed === '' ? 'Level is required: enter a level number.' : 'Enter a number from 1 to 32767.'}
+                              {typed === '' ? 'Level is required: enter a level number.' : `Enter a level from 1 to ${levelMax(experienceForm.experience_type)}.`}
                             </span>
                           )}
                         </div>
@@ -7736,7 +7737,7 @@ function ContentStudio({ user, onLogout, currentPath, setCurrentPath, onUpdateUs
                           return;
                         }
                         // the Level is required: without a level number the page stays here
-                        if (!levelFits(experienceForm.level)) {
+                        if (!levelFits(experienceForm.level, experienceForm.experience_type)) {
                           setLevelMissing(true);
                           showFeedback(`Please enter the Level before continuing.`, 'error');
                           return;
@@ -13014,7 +13015,7 @@ function ContentStudio({ user, onLogout, currentPath, setCurrentPath, onUpdateUs
                           disabled={actionLoading}
                           style={{ padding: '0.3rem 0.7rem', fontSize: '0.72rem', fontWeight: 700, color: '#92400e', borderColor: '#f59e0b', background: '#ffffff', cursor: 'pointer' }}
                           onClick={async () => {
-                            if (!levelFits(experienceForm.level)) {
+                            if (!levelFits(experienceForm.level, experienceForm.experience_type)) {
                               showFeedback(`Open the Lesson Builder and enter the Level first.`, 'error');
                               return;
                             }
