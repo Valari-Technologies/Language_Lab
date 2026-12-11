@@ -225,18 +225,14 @@ def validate_strict_fields(serializer, attrs):
 
 
 def validate_lms_level(serializer, attrs):
-    """The LMS level typed in the Lesson Builder (pending_level): right range for the type, not used by another lesson."""
+    """The LMS level typed in the Lesson Builder (pending_level): a whole number not used by another lesson."""
     level = attrs.get("pending_level")
     if level is None:
         return attrs
     instance = serializer.instance
     experience_type = attrs.get("experience_type") or (instance.experience_type if instance else "LESSON")
     grade = attrs.get("grade") or (instance.grade if instance else None)
-    # Lessons 1-10, assessments 1-6, whatever the difficulty. A lesson saved before this limit keeps its old level.
-    keep = ()
-    if instance and attrs.get("experience_type") in (None, instance.experience_type):
-        keep = tuple(v for v in (instance.pending_level, instance.level) if v)
-    level, error = parse_level(experience_type, level, keep=keep)
+    level, error = parse_level(experience_type, level)
     if error:
         raise serializers.ValidationError({"pending_level": error})
 

@@ -1276,8 +1276,7 @@ def package_name_message(experience):
 
 
 def _parse_level(experience, raw):
-    keep = tuple(v for v in (experience.pending_level, experience.level) if v)
-    return parse_level(experience.experience_type, raw, keep=keep)
+    return parse_level(experience.experience_type, raw)
 
 
 def _level_taken_by(experience, level):

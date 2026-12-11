@@ -1,27 +1,20 @@
-"""LMS level of a lesson (slot in the level map of its grade): range and uniqueness rules."""
+"""LMS level of a lesson (slot in the level map of its grade): number and uniqueness rules."""
 from .models import Experience
 
-# Lessons take levels 1-10, assessments 1-6. The difficulty (Beginner / Intermediate / Advanced) does not limit the level.
-LEVEL_LIMITS = {"LESSON": 10, "ASSESSMENT": 6}
+# A creator may choose any level number; only a number already used in the grade is refused.
+MAX_LEVEL = 32767  # the largest number the database column holds
 
 
-def parse_level(experience_type, raw, keep=()):
-    """(level, error) for a level typed by the creator: empty -> (None, None); else a slot of the LMS level map.
-
-    `keep` lists levels the lesson already has: a lesson saved before the 1-10 limit keeps its old level.
-    """
+def parse_level(experience_type, raw):
+    """(level, error) for a level typed by the creator: empty -> (None, None)."""
     if raw is None or str(raw).strip() == "":
         return None, None
-    limit = LEVEL_LIMITS.get(experience_type, 10)
-    kind = "assessment" if experience_type == "ASSESSMENT" else "lesson"
     try:
         level = int(str(raw).strip())
     except ValueError:
         level = 0
-    if level in keep and level >= 1:
-        return level, None
-    if not 1 <= level <= limit:
-        return None, f"Level must be a whole number from 1 to {limit} for a {kind}."
+    if not 1 <= level <= MAX_LEVEL:
+        return None, f"Level must be a whole number from 1 to {MAX_LEVEL}."
     return level, None
 
 

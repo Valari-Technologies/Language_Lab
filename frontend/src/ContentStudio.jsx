@@ -598,9 +598,8 @@ const MediaUploadField = ({ label, value, mediaType, onChange, actionLoading, se
 /* ═══════════════════════════════════════════════════════════
    CONTENT STUDIO COMPONENT
    ═══════════════════════════════════════════════════════════ */
-// LMS levels: lessons 1-10, assessments 1-6. The difficulty does not limit the level.
-const levelBand = (type) => [1, type === 'ASSESSMENT' ? 6 : 10];
-const levelFits = (level, band) => /^\d+$/.test(String(level ?? '')) && Number(level) >= band[0] && Number(level) <= band[1];
+// LMS level: any whole number from 1 (the database holds up to 32767). Only a number already used is refused.
+const levelFits = (level) => /^\d+$/.test(String(level ?? '')) && Number(level) >= 1 && Number(level) <= 32767;
 
 function ContentStudio({ user, onLogout, currentPath, setCurrentPath, onUpdateUser }) {
   // Views: dashboard, experiences, experience-builder, activity-builder, screen-builder, preview, media, publish, profile
@@ -5598,7 +5597,7 @@ function ContentStudio({ user, onLogout, currentPath, setCurrentPath, onUpdateUs
   // missing or out of range: the notice below says what is still unsaved.
   useEffect(() => {
     if (view !== 'publish' || unsavedLessonChanges.length === 0 || actionLoading) return;
-    if (!levelFits(experienceForm.level, levelBand(experienceForm.experience_type, experienceForm.difficulty))) return;
+    if (!levelFits(experienceForm.level)) return;
     handleSaveExperience();
   }, [view, selectedExperience?.id]);
 
@@ -5617,7 +5616,7 @@ function ContentStudio({ user, onLogout, currentPath, setCurrentPath, onUpdateUs
     }
     if (unsavedLessonChanges.length > 0) {
       // Lesson Builder edits not saved yet (the page could not save them on opening, e.g. the Level was missing)
-      if (!levelFits(experienceForm.level, levelBand(experienceForm.experience_type, experienceForm.difficulty))) {
+      if (!levelFits(experienceForm.level)) {
         showFeedback('Open the Lesson Builder and enter a valid Level before publishing.', 'error');
         return;
       }
@@ -7562,7 +7561,7 @@ function ContentStudio({ user, onLogout, currentPath, setCurrentPath, onUpdateUs
                               setExperienceForm({
                                 ...experienceForm,
                                 experience_type: type,
-                                level: levelFits(experienceForm.level, levelBand(type, experienceForm.difficulty)) ? experienceForm.level : ''
+                                level: levelFits(experienceForm.level) ? experienceForm.level : ''
                               });
                             }}>
                             <option value="LESSON">Lesson</option>
@@ -7578,7 +7577,7 @@ function ContentStudio({ user, onLogout, currentPath, setCurrentPath, onUpdateUs
                               setExperienceForm({
                                 ...experienceForm,
                                 difficulty,
-                                level: levelFits(experienceForm.level, levelBand(experienceForm.experience_type, difficulty)) ? experienceForm.level : ''
+                                level: levelFits(experienceForm.level) ? experienceForm.level : ''
                               });
                             }}>
                             <option value="BEGINNER">Beginner</option>
@@ -7639,33 +7638,30 @@ function ContentStudio({ user, onLogout, currentPath, setCurrentPath, onUpdateUs
 
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.25rem' }}>
                     {(() => {
-                      const band = levelBand(experienceForm.experience_type, experienceForm.difficulty);
                       const typed = String(experienceForm.level ?? '');
-                      const partial = typed !== '' && !levelFits(typed, band); // e.g. "1" on the way to 11
-                      const missing = levelMissing && !levelFits(typed, band); // Save & Continue was pressed without a valid level
-                      const numbers = Array.from({ length: band[1] - band[0] + 1 }, (_, i) => String(band[0] + i));
+                      const partial = typed !== '' && !levelFits(typed);
+                      const missing = levelMissing && !levelFits(typed); // Save & Continue was pressed without a valid level
                       return (
                         <div className="cs-form-group">
-                          <label className="cs-form-label">Level ({band[0]}-{band[1]}) <span style={{ color: '#ef4444' }}>*</span></label>
+                          <label className="cs-form-label">Level <span style={{ color: '#ef4444' }}>*</span></label>
                           <input
                             className="cs-form-input"
                             data-testid="lesson-level-input"
                             type="text"
                             inputMode="numeric"
-                            placeholder={`LMS level ${band[0]} to ${band[1]}`}
+                            placeholder="LMS level number"
                             value={typed}
                             style={partial || missing ? { borderColor: '#ef4444' } : undefined}
                             onChange={e => {
                               setLevelMissing(false);
-                              const digits = e.target.value.replace(/\D/g, '').slice(0, 2);
+                              const digits = e.target.value.replace(/\D/g, '').slice(0, 5);
                               if (digits === '') { setExperienceForm({ ...experienceForm, level: '' }); return; }
-                              // only numbers of this difficulty can be typed (a start such as "1" for 11 is allowed on the way)
-                              if (numbers.some(n => n.startsWith(digits))) setExperienceForm({ ...experienceForm, level: digits });
+                              setExperienceForm({ ...experienceForm, level: digits });
                             }}
                           />
                           {(partial || missing) && (
                             <span style={{ display: 'block', marginTop: '0.25rem', fontSize: '0.7rem', color: '#b91c1c' }}>
-                              {missing && typed === '' ? `Level is required: enter a level from ${band[0]} to ${band[1]}.` : `Enter a level from ${band[0]} to ${band[1]}.`}
+                              {typed === '' ? 'Level is required: enter a level number.' : 'Enter a number from 1 to 32767.'}
                             </span>
                           )}
                         </div>
@@ -7739,11 +7735,10 @@ function ContentStudio({ user, onLogout, currentPath, setCurrentPath, onUpdateUs
                           showFeedback('Description must not exceed 200 characters.', 'error');
                           return;
                         }
-                        // the Level is required: without a number of this difficulty's range the page stays here
-                        const band = levelBand(experienceForm.experience_type, experienceForm.difficulty);
-                        if (!levelFits(experienceForm.level, band)) {
+                        // the Level is required: without a level number the page stays here
+                        if (!levelFits(experienceForm.level)) {
                           setLevelMissing(true);
-                          showFeedback(`Please enter the Level (${band[0]} to ${band[1]}) before continuing.`, 'error');
+                          showFeedback(`Please enter the Level before continuing.`, 'error');
                           return;
                         }
                         const savedExp = await handleSaveExperience();
@@ -13019,9 +13014,8 @@ function ContentStudio({ user, onLogout, currentPath, setCurrentPath, onUpdateUs
                           disabled={actionLoading}
                           style={{ padding: '0.3rem 0.7rem', fontSize: '0.72rem', fontWeight: 700, color: '#92400e', borderColor: '#f59e0b', background: '#ffffff', cursor: 'pointer' }}
                           onClick={async () => {
-                            const band = levelBand(experienceForm.experience_type, experienceForm.difficulty);
-                            if (!levelFits(experienceForm.level, band)) {
-                              showFeedback(`Open the Lesson Builder and enter the Level (${band[0]} to ${band[1]}) first.`, 'error');
+                            if (!levelFits(experienceForm.level)) {
+                              showFeedback(`Open the Lesson Builder and enter the Level first.`, 'error');
                               return;
                             }
                             await handleSaveExperience();
