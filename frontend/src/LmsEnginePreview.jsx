@@ -393,7 +393,7 @@ const LmsEnginePreview = ({ experienceId, canEdit = false }) => {
         setSavedText(JSON.stringify(saved.layout || {}));
         setPublishedVersion(saved.published_version || null);
         setSaveMsg(saved.published_version
-          ? `Saved. Version ${saved.published_version} is already published and does not change: submit the lesson again under a new version, and after Super Admin approves, students get this layout.`
+          ? `Saved. Version ${saved.published_version} is already published and does not change: students get this layout after the lesson is submitted again under a new version and Super Admin approves it.`
           : 'Saved with the lesson. Super Admin approval will send it in the package.');
       }
       else { const d = await res.json().catch(() => ({})); setSaveMsg(d.detail || 'Could not save the layout.'); }
@@ -660,7 +660,7 @@ const LmsEnginePreview = ({ experienceId, canEdit = false }) => {
                 {saveMsg && <div style={{ fontSize: '0.72rem', color: '#475569' }}>{saveMsg}</div>}
                 {publishedVersion && (
                   <div style={{ fontSize: '0.72rem', color: '#92400e', background: '#fffbeb', border: '1px solid #fde68a', borderRadius: '8px', padding: '0.5rem' }}>
-                    This lesson is published as version {publishedVersion}. Layout changes reach students only after you submit it again under a new version and Super Admin approves.
+                    This lesson is published as version {publishedVersion}. Layout changes reach students only after it is submitted again under a new version and Super Admin approves.
                   </div>
                 )}
                 <div style={{ fontSize: '0.7rem', color: '#64748b' }}>The saved layout is part of the lesson. When Super Admin approves the lesson, the package carries it and the LMS shows the elements at these places and sizes.</div>

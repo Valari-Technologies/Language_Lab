@@ -5121,7 +5121,7 @@ const Dashboard = ({ user: propUser, onLogout, activeTab, onTabChange, onUpdateU
             {/* Modal Body: Split view */}
             {lmsPreviewOn && LMS_PREVIEW_URL && (
               <div style={{ display: 'flex', flex: 1, overflow: 'hidden', backgroundColor: '#0f172a' }}>
-                <LmsEnginePreview experienceId={previewExperience.id} />
+                <LmsEnginePreview canEdit experienceId={previewExperience.id} />
               </div>
             )}
             <div style={{ display: (lmsPreviewOn && LMS_PREVIEW_URL) ? 'none' : 'flex', flex: 1, overflow: 'hidden', backgroundColor: '#f1f5f9' }}>

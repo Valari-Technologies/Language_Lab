@@ -22,7 +22,7 @@ class LessonLayoutTests(TestCase):
 
     def test_save_and_read_back_and_carried_into_runtime_json(self):
         self.assertEqual(self.api.put(self.url, {"layout": self.layout}, format="json").status_code, 200)
-        self.assertEqual(self.api.get(self.url).json(), {"layout": self.layout})
+        self.assertEqual(self.api.get(self.url).json()["layout"], self.layout)
         data = self.api.get(f"/api/v1/content/experiences/{self.lesson.id}/preview/?runtime=1").json()
         self.assertEqual(data["layout"], self.layout)
 
@@ -30,7 +30,7 @@ class LessonLayoutTests(TestCase):
         layout = {"1": {"blocktype:heading": {"card": {"width": 400, "x": 8}},
                         "screen:12": {"block-1/picture": {"width": 320, "height": 180, "cover": 1}}}}
         self.assertEqual(self.api.put(self.url, {"layout": layout}, format="json").status_code, 200)
-        self.assertEqual(self.api.get(self.url).json(), {"layout": layout})
+        self.assertEqual(self.api.get(self.url).json()["layout"], layout)
 
     def test_layout_tells_the_published_version_and_does_not_touch_it(self):
         self.assertIsNone(self.api.get(self.url).json()["published_version"])  # never published
@@ -42,6 +42,19 @@ class LessonLayoutTests(TestCase):
         self.assertEqual(self.api.get(self.url).json()["published_version"], "1.0")
         version.refresh_from_db()
         self.assertEqual((version.version_number, version.build_number, version.checksum), ("1.0", 1, "abc"))
+
+    def test_super_admin_can_load_and_change_the_layout(self):
+        admin = User.objects.create_user(username="boss", password="x", role=User.Role.SUPER_ADMIN)
+        self.api.force_authenticate(admin)
+        self.assertEqual(self.api.put(self.url, {"layout": self.layout}, format="json").status_code, 200)
+        self.assertEqual(self.api.get(self.url).json()["layout"], self.layout)
+        data = self.api.get(f"/api/v1/content/experiences/{self.lesson.id}/preview/?runtime=1").json()
+        self.assertEqual(data["layout"], self.layout)
+
+    def test_teacher_cannot_change_the_layout(self):
+        teacher = User.objects.create_user(username="teach", password="x", role=User.Role.TEACHER)
+        self.api.force_authenticate(teacher)
+        self.assertEqual(self.api.put(self.url, {"layout": self.layout}, format="json").status_code, 403)
 
     def test_runtime_json_has_no_layout_key_when_nothing_was_set(self):
         data = self.api.get(f"/api/v1/content/experiences/{self.lesson.id}/preview/?runtime=1").json()

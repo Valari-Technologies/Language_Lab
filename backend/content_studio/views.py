@@ -58,7 +58,10 @@ class ExperienceViewSet(viewsets.ModelViewSet):
         if self.action == "preview" and getattr(self.request.user, "role", None) in ("TEACHER", "SCHOOL_ADMIN"):
             # a teacher or school admin views the lessons of their own school; get_queryset limits which ones
             return [IsAuthenticated()]
-        if self.action in ("destroy", "preview"):
+        if self.action in ("layout", "preview"):
+            # both may view a lesson in the LMS player and save its layout
+            return [IsAuthenticated(), (IsContentCreator | IsSuperAdmin)()]
+        if self.action == "destroy":
             return [IsAuthenticated(), IsContentCreatorOrSuperAdmin()]
         return [IsAuthenticated(), IsContentCreator()]
     filter_backends = [filters.SearchFilter, filters.OrderingFilter]
