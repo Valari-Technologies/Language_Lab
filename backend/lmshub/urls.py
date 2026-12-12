@@ -20,5 +20,6 @@ urlpatterns = [
     re_path(rf"^resume/{PKG}/?$", views.resume_delete, name="lmshub-resume-delete"),
     re_path(r"^offline-data/?$", views.offline_data, name="lmshub-offline-data"),
     re_path(r"^offline-progress/?$", views.offline_progress, name="lmshub-offline-progress"),
+    re_path(r"^support/?$", views.support_message, name="lmshub-support"),
     re_path(r"^.*$", views.not_found),
 ]

@@ -6,15 +6,18 @@ import functools
 import hmac
 import logging
 import re
+import uuid
 from datetime import timedelta
 
+from django.conf import settings
+from django.core.mail import send_mail
 from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 
 from super_admin.licensing import key_expiry, mask_key
-from super_admin.models import School
+from super_admin.models import LmsServer, School
 from teacher.models import Student
 from . import plans, progress
 from .core import (
@@ -22,7 +25,7 @@ from .core import (
     seats_used, session_for, sha256_hex, student_payload_grade, throttle_clear, throttle_fail, throttle_wait,
     touch_device,
 )
-from .models import DeletedStudent, LmsDevice, LmsSession
+from .models import DeletedStudent, LmsDevice, LmsSession, LmsSupportMessage
 
 logger = logging.getLogger(__name__)
 
@@ -421,6 +424,122 @@ def offline_progress(request, device):
         return error(404, "student_not_found")
     status_code, result = progress.apply_event(student, device, body["event"], offline=True)
     return reply(status_code, result)
+
+
+@hub_endpoint({"POST"}, device_required=False)
+def support_message(request):
+    """Save an LMS support/bug report and deliver it to the configured support email."""
+    body = read_json(request)
+    if not isinstance(body, dict):
+        return error(400, "invalid_body")
+
+    device = device_for_token(request.headers.get("X-Hub-Token"))
+    school = None
+    student = None
+    source_label = ""
+    limiter_key = ""
+
+    if device:
+        if device.revoked:
+            return error(401, "revoked")
+        touch_device(device, client_ip(request))
+        school = device.school
+        source_label = f"{device.pc_name} ({device.pc_id})"
+        limiter_key = f"dev:{device.id}"
+        sess, sess_err = session_for(device, _session_token(request))
+        if sess and not sess_err:
+            student = sess.student
+    else:
+        inst_id = str(request.headers.get("X-Installation-Id") or body.get("installationId") or "").strip()
+        server = (
+            LmsServer.objects.select_related("school")
+            .filter(installationId=inst_id, status=LmsServer.Status.ACTIVE)
+            .first()
+            if inst_id else None
+        )
+        if not server:
+            return error(401, "not_paired")
+        school = server.school
+        source_label = f"{server.serverName} ({server.installationId})"
+        limiter_key = f"inst:{server.installationId}"
+
+    wait = rate_limit(f"support:{limiter_key}", 10, 3600)
+    if wait:
+        return error(429, "too_many_requests", retryAfterSec=wait)
+
+    subject = str(body.get("subject") or "").strip()[:200]
+    message = str(body.get("message") or "").strip()[:5000]
+    if not subject:
+        return error(400, "subject_required")
+    if not message:
+        return error(400, "message_required")
+
+    category = str(body.get("category") or "General Support").strip()[:80]
+    roll_no = str(body.get("rollNo") or (student.user.username if student else "")).strip()[:64]
+    raw_ticket = str(body.get("ticketId") or "").strip()[:32]
+    ticket_id = (
+        raw_ticket
+        if raw_ticket and not LmsSupportMessage.objects.filter(ticket_id=raw_ticket).exists()
+        else f"SUP-{uuid.uuid4().hex[:8].upper()}"
+    )
+
+    recipient = getattr(settings, "SUPPORT_RECIPIENT_EMAIL", "valaritechno@gmail.com")
+    email_subject = f"[One Tutor Support] {subject}" + (f" ({roll_no})" if roll_no else "")
+    school_label = f"{school.school_name} ({school.school_code})" if school else "Unknown"
+    email_body = (
+        f"Ticket ID: {ticket_id}\n"
+        f"School: {school_label}\n"
+        f"Device: {source_label}\n"
+        f"Student / Roll No: {roll_no or 'N/A'}\n"
+        f"Category: {category}\n"
+        f"Subject: {subject}\n"
+        f"Submitted At: {timezone.now().isoformat()}\n\n"
+        f"Message:\n{message}\n"
+    )
+
+    email_sent = False
+    email_error = ""
+    backend_path = str(getattr(settings, "EMAIL_BACKEND", ""))
+    if backend_path.endswith("console.EmailBackend"):
+        email_error = "smtp_not_configured"
+        logger.warning("Support message %s saved, but EMAIL_BACKEND is console.EmailBackend.", ticket_id)
+    else:
+        try:
+            send_mail(
+                subject=email_subject,
+                message=email_body,
+                from_email=getattr(settings, "DEFAULT_FROM_EMAIL", "noreply@languagelab.com"),
+                recipient_list=[recipient],
+                fail_silently=False,
+            )
+            email_sent = True
+        except Exception as exc:
+            email_error = str(exc)[:255]
+            logger.exception("Failed to send support email for ticket %s", ticket_id)
+
+    LmsSupportMessage.objects.create(
+        ticket_id=ticket_id,
+        school=school,
+        device=device,
+        student=student,
+        roll_no=roll_no,
+        category=category,
+        subject=subject,
+        message=message,
+        recipient=recipient,
+        email_sent=email_sent,
+        email_error=email_error,
+    )
+
+    if email_sent:
+        return reply(200, {"ok": True, "saved": True, "emailSent": True, "ticketId": ticket_id})
+    return reply(502, {
+        "ok": False,
+        "saved": True,
+        "emailSent": False,
+        "ticketId": ticket_id,
+        "error": email_error or "email_delivery_failed",
+    })
 
 
 @hub_endpoint({"GET", "POST", "PUT", "DELETE"})

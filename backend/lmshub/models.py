@@ -159,6 +159,26 @@ class LmsThrottle(models.Model):
         db_table = "lmshub_throttle"
 
 
+class LmsSupportMessage(models.Model):
+    """Support message or bug report submitted from an LMS desktop client."""
+    ticket_id = models.CharField(max_length=32, unique=True)
+    school = models.ForeignKey("super_admin.School", on_delete=models.SET_NULL, null=True, blank=True, related_name="lms_support_messages")
+    device = models.ForeignKey(LmsDevice, on_delete=models.SET_NULL, null=True, blank=True, related_name="support_messages")
+    student = models.ForeignKey("teacher.Student", on_delete=models.SET_NULL, null=True, blank=True, related_name="lms_support_messages")
+    roll_no = models.CharField(max_length=64, blank=True)
+    category = models.CharField(max_length=80, blank=True)
+    subject = models.CharField(max_length=200)
+    message = models.TextField()
+    recipient = models.EmailField()
+    email_sent = models.BooleanField(default=False)
+    email_error = models.CharField(max_length=255, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "lmshub_support_message"
+        ordering = ["-created_at"]
+
+
 from django.db.models.signals import pre_delete  # noqa: E402
 from django.dispatch import receiver  # noqa: E402
 

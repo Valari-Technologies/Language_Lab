@@ -228,6 +228,7 @@ if raw_from_email and "<" not in raw_from_email and " " in raw_from_email:
     DEFAULT_FROM_EMAIL = f"{name_part} <{email_part}>"
 else:
     DEFAULT_FROM_EMAIL = raw_from_email
+SUPPORT_RECIPIENT_EMAIL = config("SUPPORT_RECIPIENT_EMAIL", default="valaritechno@gmail.com")
 
 
 # Media files (Uploaded files)
