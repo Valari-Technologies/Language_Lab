@@ -53,7 +53,9 @@ class LessonLayoutTests(TestCase):
         bad = {"1": {"quiz": {"question": {"x": "10"}}}}
         self.assertEqual(self.api.put(self.url, {"layout": bad}, format="json").status_code, 400)
 
-    def test_cannot_change_while_waiting_for_approval(self):
+    def test_can_change_while_waiting_for_approval_and_the_package_gets_it(self):
         self.lesson.status = Experience.Status.PENDING_APPROVAL
         self.lesson.save()
-        self.assertEqual(self.api.put(self.url, {"layout": self.layout}, format="json").status_code, 400)
+        self.assertEqual(self.api.put(self.url, {"layout": self.layout}, format="json").status_code, 200)
+        data = self.api.get(f"/api/v1/content/experiences/{self.lesson.id}/preview/?runtime=1").json()
+        self.assertEqual(data["layout"], self.layout)

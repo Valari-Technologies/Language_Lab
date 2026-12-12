@@ -295,16 +295,15 @@ class ExperienceViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=["get", "put"])
     def layout(self, request, pk=None):
         """The LMS layout (element positions and sizes) of this lesson. Saved with the lesson, so the Super Admin's
-        approval of the lesson approves it and the published package carries it. A package that is already published
+        approval of the lesson approves it and the published package carries it (it can still be changed while the lesson
+        waits for approval: the package is built from what is saved when the Super Admin approves). A package that is already published
         does not change: the lesson has to be submitted again under a new version (published_version tells the CMS)."""
         experience = self.get_object()
         if request.method == "GET":
             return Response({"layout": experience.layout or {}, "published_version": self._published_version(experience)},
                             status=status.HTTP_200_OK)
-        if experience.status == Experience.Status.PENDING_APPROVAL:
-            return Response({"detail": "This lesson is waiting for approval; its layout cannot change now."},
-                            status=status.HTTP_400_BAD_REQUEST)
         data = request.data.get("layout")
+
         if not isinstance(data, dict):
             return Response({"detail": "layout must be an object."}, status=status.HTTP_400_BAD_REQUEST)
         # {zone: {cardType: {elementId: {prop: number}}}}

@@ -9949,7 +9949,7 @@ function ContentStudio({ user, onLogout, currentPath, setCurrentPath, onUpdateUs
                                                       <button type="button" className="cs-btn-outline" style={{ padding: '0.15rem 0.4rem', fontSize: '0.62rem', border: '1px solid #0b57d0', color: '#0b57d0' }}
                                                         onClick={() => {
                                                           const newQuestions = [...qList, ''];
-                                                          const updated = passages.map((item, i) => i === pIdx ? { ...item, questions: newQuestions, question: newQuestions[0] || '' } : item);
+                                                          const updated = passages.map((item, i) => i === pIdx ? { ...item, questions: newQuestions, question: newQuestions[0] || '', answers: [...qList.map((_, k) => (Array.isArray(item.answers) ? item.answers[k] : '') || ''), ''] } : item);
                                                           handleUpdateBlockMultipleContent({ passages: updated });
                                                         }}>
                                                         + Add Question
@@ -9958,7 +9958,8 @@ function ContentStudio({ user, onLogout, currentPath, setCurrentPath, onUpdateUs
 
                                                     <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                                                       {qList.map((qVal, qIdx) => (
-                                                        <div key={qIdx} style={{ display: 'flex', gap: '4px', alignItems: 'center' }}>
+                                                        <div key={qIdx} style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
+                                                        <div style={{ display: 'flex', gap: '4px', alignItems: 'center' }}>
                                                           <textarea className="cs-form-input" style={{ minHeight: '36px', fontSize: '0.72rem', flex: 1 }} value={qVal || ''}
                                                             onChange={e => {
                                                               const newQuestions = [...qList];
@@ -9970,12 +9971,21 @@ function ContentStudio({ user, onLogout, currentPath, setCurrentPath, onUpdateUs
                                                             <button type="button" style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', padding: '4px' }}
                                                               onClick={() => {
                                                                 const newQuestions = qList.filter((_, i) => i !== qIdx);
-                                                                const updated = passages.map((item, i) => i === pIdx ? { ...item, questions: newQuestions, question: newQuestions[0] || '' } : item);
+                                                                const updated = passages.map((item, i) => i === pIdx ? { ...item, questions: newQuestions, question: newQuestions[0] || '', answers: qList.map((_, k) => (Array.isArray(item.answers) ? item.answers[k] : '') || '').filter((_, k) => k !== qIdx) } : item);
                                                                 handleUpdateBlockMultipleContent({ passages: updated });
                                                               }}>
                                                               <FiTrash2 style={{ fontSize: '0.72rem' }} />
                                                             </button>
                                                           )}
+                                                        </div>
+                                                        <input className="cs-form-input" type="text" style={{ height: '30px', fontSize: '0.7rem' }}
+                                                          value={(Array.isArray(p.answers) ? p.answers[qIdx] : '') || ''}
+                                                          onChange={e => {
+                                                            const newAnswers = qList.map((_, k) => (Array.isArray(p.answers) ? p.answers[k] : '') || '');
+                                                            newAnswers[qIdx] = e.target.value;
+                                                            const updated = passages.map((item, i) => i === pIdx ? { ...item, answers: newAnswers } : item);
+                                                            handleUpdateBlockMultipleContent({ passages: updated });
+                                                          }} placeholder="Correct answer (students do not see it)" />
                                                         </div>
                                                       ))}
                                                     </div>
